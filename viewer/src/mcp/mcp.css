@@ -36,8 +36,10 @@ body,
 
 .mcp-workspace .explorer {
   position: static;
+  flex: none;
   width: 248px;
   box-shadow: none;
+  animation: none;
   padding-top: 0;
   padding-bottom: 0;
   padding-right: 0;
@@ -52,15 +54,42 @@ body,
   display: none;
 }
 
-@media (max-width: 660px) {
+.mcp-shell .toast {
+  position: absolute;
+  top: auto;
+  right: auto;
+  bottom: 14px;
+  left: 50%;
+  max-width: calc(100% - 28px);
+  margin: 0;
+  transform: translateX(-50%);
+}
+
+@media (max-width: 780px) {
+  .mcp-workspace {
+    flex-direction: column;
+  }
+
+  .mcp-workspace .viewer {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .mcp-workspace:has(.explorer) .player-screen {
+    max-height: min(32vh, 232px);
+  }
+
   .mcp-workspace .explorer {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 30;
-    width: min(280px, 86vw);
-    box-shadow: -8px 0 32px rgba(17, 17, 17, 0.16);
+    position: static;
+    flex: none;
+    width: 100%;
+    height: clamp(160px, 32%, 236px);
+    min-height: 140px;
+    border-left: 0;
+    border-top: 1px solid var(--rule-soft);
+    padding: 0;
+    box-shadow: none;
+    animation: none;
   }
 }
 
