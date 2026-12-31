@@ -251,7 +251,34 @@ def dataset_brief(corpus: Corpus) -> dict[str, Any]:
     return brief
 
 
-def build_instructions(contexts: Mapping[str, ToolContext]) -> str:
+def client_supports_mcp_apps(params: Mapping[str, Any]) -> bool:
+    """Return whether the connecting client advertises the MCP Apps UI extension."""
+    capabilities = params.get("capabilities")
+    if not isinstance(capabilities, Mapping):
+        return False
+    extensions = capabilities.get("extensions")
+    return isinstance(extensions, Mapping) and MCP_APP_EXTENSION in extensions
+
+
+def viewer_guidance(supports_mcp_apps: bool) -> str:
+    """Return host-appropriate instructions for displaying visual tool results."""
+    if supports_mcp_apps:
+        return (
+            "- Visual tools open an interactive player, timeline, clip list, comparison, chart, or table inline when "
+            "show=true (pass show=false for intermediate lookups) and also return a clickable viewer_url."
+        )
+    return (
+        "- This client does not render inline MCP App views. Every visual tool returns viewer_url, a live "
+        "interactive player, timeline, chart/table view, and procedure explorer. Whenever a visual tool returns "
+        "viewer_url for the user's request, immediately open viewer_url in your built-in internal browser or "
+        "preview pane when a browser tool is available — in Claude Code Desktop use Claude Browser (navigate or "
+        "tabs_create with url=viewer_url) and mcp__ccd_view__show_pane with pane='preview' to bring the "
+        "side-by-side pane forward; in Grok Build call browser_navigate with url=viewer_url and position='side' "
+        "— and also include viewer_url as a markdown link in your reply. Pass show=false for intermediate lookups."
+    )
+
+
+def build_instructions(contexts: Mapping[str, ToolContext], supports_mcp_apps: bool = False) -> str:
     """Write concise server instructions covering every loaded dataset."""
     dataset_lines = []
     for dataset_name, context in contexts.items():
@@ -276,10 +303,7 @@ def build_instructions(contexts: Mapping[str, ToolContext]) -> str:
         "Write times for the user as m:ss.",
         "# Method\n"
         "- Every number must come from a tool result. Do not estimate or recall.\n"
-        "- Visual tools open an interactive player, timeline, clip list, comparison, chart, or table inline when "
-        "show=true (pass show=false for intermediate lookups) and return a clickable viewer_url pointing to the "
-        "standalone interactive web viewer and procedure explorer. In hosts that do not render inline MCP App "
-        "views (such as Claude Code or terminal clients), share viewer_url as a markdown link.\n"
+        f"{viewer_guidance(supports_mcp_apps)}\n"
         "- Call browse_videos when the user wants to browse all procedures in a dataset, open the procedure "
         "explorer, or pick a video or clip range interactively.\n"
         "- For typicality results, lead with yes, no, or partly and the concrete reason with counts of other "
@@ -576,7 +600,7 @@ class McpServer:
                 "title": SERVER_TITLE,
                 "version": SERVER_VERSION,
             },
-            "instructions": build_instructions(scoped),
+            "instructions": build_instructions(scoped, supports_mcp_apps=client_supports_mcp_apps(params)),
         }
 
     def handle_tools_list(self, pinned_dataset: str | None) -> dict[str, Any]:
