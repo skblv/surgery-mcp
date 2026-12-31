@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type PointerEv
 import type { ChartBlock, ChartPoint, ChartSeries } from "../../api/types";
 import { assertNever } from "../../domain/assert";
 import { readable, type Corpus } from "../../domain/corpus";
-import { formatNumber, niceExtent, ticks } from "../../domain/scale";
+import { formatNumber, formatSeriesNumber, niceExtent, seriesDecimalDigits, ticks } from "../../domain/scale";
 import { selectCorpus, useApp } from "../../state/store";
 import { openClip } from "../../state/workspace";
 import { useDismiss } from "../useDismiss";
@@ -89,7 +89,17 @@ type ChartProps = { block: ChartBlock; painted: Painted[] };
 
 type Part = { series: number; point: ChartPoint; from: number };
 
-function StackedLine({ row, painted, scale }: { row: BarRow; painted: Painted[]; scale: number }) {
+function StackedLine({
+  row,
+  painted,
+  scale,
+  digits,
+}: {
+  row: BarRow;
+  painted: Painted[];
+  scale: number;
+  digits: number;
+}) {
   const parts: Part[] = [];
   let total = 0;
   row.points.forEach((point, series) => {
@@ -104,7 +114,7 @@ function StackedLine({ row, painted, scale }: { row: BarRow; painted: Painted[];
       <span className="bars-track">
         {parts.map(({ series, point, from }) => {
           const entry = painted[series];
-          const title = `${entry?.name ?? ""} ${formatNumber(point.y)}`.trim();
+          const title = `${entry?.name ?? ""} ${formatSeriesNumber(point.y, digits)}`.trim();
           const style = { left: `${from * scale}%`, width: `${point.y * scale}%`, background: entry?.color };
           if (point.clip === null) {
             return <i key={series} className="bars-part" style={style} title={title} />;
@@ -122,7 +132,7 @@ function StackedLine({ row, painted, scale }: { row: BarRow; painted: Painted[];
           );
         })}
       </span>
-      <span className="bars-value">{formatNumber(total)}</span>
+      <span className="bars-value">{formatSeriesNumber(total, digits)}</span>
     </span>
   );
 }
@@ -133,7 +143,9 @@ function BarChart({ block, painted }: ChartProps) {
   const single = block.series.length === 1;
   const stacked = block.stacked && !single && values.every((value) => value >= 0);
   const totals = rows.map((row) => row.points.reduce((sum, point) => sum + (point?.y ?? 0), 0));
-  const extent = niceExtent(stacked ? totals : values, true);
+  const plottedValues = stacked ? totals : values;
+  const digits = seriesDecimalDigits(plottedValues);
+  const extent = niceExtent(plottedValues, true);
   const scale = 100 / (extent.max - extent.min);
   const zero = (0 - extent.min) * scale;
 
@@ -155,7 +167,7 @@ function BarChart({ block, painted }: ChartProps) {
                 {readable(row.label)}
               </span>
               <span className="bars-stack">
-                {stacked && <StackedLine row={row} painted={painted} scale={scale} />}
+                {stacked && <StackedLine row={row} painted={painted} scale={scale} digits={digits} />}
                 {!stacked &&
                   row.points.map((point, index) => {
                     if (point === null) {
@@ -173,7 +185,7 @@ function BarChart({ block, painted }: ChartProps) {
                         <span className="bars-track">
                           <i className="bars-part" style={style} />
                         </span>
-                        <span className="bars-value">{formatNumber(point.y)}</span>
+                        <span className="bars-value">{formatSeriesNumber(point.y, digits)}</span>
                       </>
                     );
                     if (point.clip === null) {

@@ -352,7 +352,7 @@
   height: 24px;
   margin-right: 2px;
   border-radius: 5px;
-  color: var(--grey);
+  color: var(--ink);
   opacity: 0;
   transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
 }
@@ -361,11 +361,12 @@
 .video-row:focus-within .video-send,
 .video-phase-item:hover .video-send,
 .video-phase-item:focus-within .video-send {
+  background: rgba(17, 17, 17, 0.06);
   opacity: 1;
 }
 
 .video-send:hover {
-  background: #dededa;
+  background: #d5d5cf;
   color: var(--ink);
 }
 

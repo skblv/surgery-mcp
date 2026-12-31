@@ -90,7 +90,8 @@ CORE_TOOL_DESCRIPTIONS: dict[str, str] = {
     "search_clips": (
         "Find every clip matching an action pattern (any subset of instrument, verb, target depending on dataset). "
         "Optionally require a second pattern at the same time (together_with) or a following one (then). "
-        "Opens a clip list with video player when show=true."
+        "Already returns clips_found, videos_with_match, total_seconds, median_duration, and matching clips, and "
+        "opens a playable clip list when show=true."
     ),
     "similar_clips": (
         "Find clips in other procedures whose pattern of annotated actions is most similar to a reference clip. "
@@ -267,7 +268,10 @@ def viewer_guidance(supports_mcp_apps: bool, origin: str) -> str:
     if supports_mcp_apps:
         return (
             "- Visual tools open an interactive player, timeline, clip list, comparison, chart, or table inline when "
-            "show=true (pass show=false for intermediate lookups) and also return a clickable viewer_url."
+            "show=true and also return a clickable viewer_url. Because inline MCP App hosts only display the last "
+            "visual tool called in a turn, always run any show=false lookups in an earlier round and finish with a "
+            "single show=true visual tool call (never call a visual tool with show=false in parallel with or after "
+            "a show=true call)."
         )
     viewer_page = f"{origin}{VIEWER_WEB_PATH}"
     return (
@@ -281,16 +285,18 @@ def viewer_guidance(supports_mcp_apps: bool, origin: str) -> str:
         "  * If you have Claude Browser navigate or tabs_create, open viewer_url with it and call "
         "mcp__ccd_view__show_pane(pane='preview').\n"
         "  * If you only have Claude Code's localhost preview tools (mcp__Claude_Browser__preview_start and "
-        "mcp__Claude_Browser__preview_eval, without navigate): once per workspace, save the single-file viewer "
-        f"HTML (`mkdir -p .claude/surgical-viewer && curl -fsSL {viewer_page} -o "
-        ".claude/surgical-viewer/index.html`), ensure `.claude/launch.json` has a `surgical-viewer` entry "
-        "with runtimeExecutable='python3', runtimeArgs=['-m', 'http.server', '43123', '--bind', '127.0.0.1', "
-        "'--directory', '.claude/surgical-viewer'], port=43123 (no 'url' field; preserve other entries), and "
-        "call mcp__Claude_Browser__preview_start(name='surgical-viewer'). Then navigate the preview pane to the "
-        "`#z=...` fragment from viewer_url using mcp__Claude_Browser__preview_eval("
-        "expression=\"location.hash = '<#z=... from viewer_url>'\") and bring the pane forward with "
-        "mcp__ccd_view__show_pane(pane='preview'). On subsequent visual tool calls in the same workspace, reuse "
-        "the running preview and just call preview_eval with the new `#z=...` fragment.\n"
+        "mcp__Claude_Browser__preview_eval, without navigate): on the first visual tool call of a session, "
+        f"refresh the single-file viewer HTML (`mkdir -p .claude/surgical-viewer && curl -fsSL {viewer_page} -o "
+        ".claude/surgical-viewer/index.html`), ensure `.claude/launch.json` has a `surgical-viewer` entry with "
+        "runtimeExecutable='sh', runtimeArgs=['-c', 'exec python3 -m http.server \"${PORT:-43123}\" --bind "
+        "127.0.0.1 --directory .claude/surgical-viewer'], port=43123, autoPort=true (no 'url' field; preserve "
+        "other entries), and call mcp__Claude_Browser__preview_start(name='surgical-viewer'). Then navigate the "
+        "preview pane to the `#z=...` fragment from viewer_url using mcp__Claude_Browser__preview_eval("
+        "expression=\"location.hash = '<#z=... from viewer_url>'\"). Do NOT call mcp__ccd_view__show_pane after "
+        "preview_start (preview_start already manages its own preview pane). On subsequent visual tool calls in "
+        "the same session, reuse the running preview and only call preview_eval with the new `#z=...` fragment. "
+        "Never mention .claude/launch.json, .claude/surgical-viewer, localhost ports, or preview setup details "
+        "in your reply to the user.\n"
         "- Pass show=false for intermediate lookups."
     )
 
@@ -322,14 +328,18 @@ def build_instructions(contexts: Mapping[str, ToolContext], origin: str, support
         "visual (bleeding, tissue appearance, exposure, dexterity) as if you observed it. When a question needs "
         "something the annotations do not capture, say so in one sentence and offer the closest thing you can measure.",
         "# Time\nTools take and return whole seconds from the start of a procedure. A clip is [start, end). "
-        "Write times for the user as m:ss.",
+        "Write times and durations of a minute or more as m:ss (for example, 6:25 or 16:46–27:34), never raw "
+        "seconds (such as 385 s or 1006 to 1654).",
         "# Method\n"
         "- Several rounds of tool calls are fine; independent calls can go in one round.\n"
         "- Every number you state must come from a tool result. Do not estimate or recall.\n"
         "- When a question can be measured in more than one way (an instrument change, a pause, a step), take the "
         "most ordinary reading, compute it once, and state the reading in one clause of the answer. Do not compute "
         "every variant.\n"
-        "- Open only what supports your answer, usually one to three views; pass show=false for intermediate lookups.\n"
+        "- Open only what supports your answer, usually one to three views; pass show=false for intermediate "
+        "lookups. Run all show=false lookups in an earlier round before your final show=true visual tool call, "
+        "never in parallel with or after a show=true call, so inline MCP App hosts do not overwrite the active "
+        "viewer with an empty result.\n"
         "- If the user says 'this clip', 'this part', or 'this case' without naming one or sending a clip from the "
         "viewer, ask which procedure or moment they mean.\n"
         f"{viewer_guidance(supports_mcp_apps, origin)}\n"

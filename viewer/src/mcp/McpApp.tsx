@@ -164,6 +164,7 @@ export function McpApp() {
 
   const loadPayload = useCallback(
     async (payload: ViewerPayload) => {
+      useApp.setState({ notice: null });
       lastPayloadRef.current = payload;
       originRef.current = payload.origin;
       setAvailableDatasets(payload.datasets);
@@ -243,7 +244,8 @@ export function McpApp() {
       }
 
       const copied = await copyText(message);
-      notify(copied ? `Copied ${shortLabel} — paste into chat` : message);
+      const displayFallback = formatClipForHost(datasetTitle(datasetId), clip, label, video?.duration);
+      notify(copied ? `Copied ${shortLabel} — paste into chat` : displayFallback);
     },
     [standalone],
   );
@@ -363,7 +365,9 @@ export function McpApp() {
     app.ontoolresult = (result) => {
       const payload = parseViewerPayload(result);
       if (payload === null) {
-        setStatus({ kind: "empty" });
+        if (lastPayloadRef.current === null) {
+          setStatus({ kind: "empty" });
+        }
         return;
       }
       void loadPayload(payload);
@@ -477,7 +481,13 @@ export function McpApp() {
     </>
   );
 
-  const shellClass = standalone || displayMode === "fullscreen" ? "mcp-shell mcp-shell-fullscreen" : "mcp-shell";
+  const shellClass = [
+    "mcp-shell",
+    standalone || displayMode === "fullscreen" ? "mcp-shell-fullscreen" : "",
+    explorerOpen ? "mcp-shell-explorer" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className={shellClass}>

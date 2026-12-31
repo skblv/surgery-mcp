@@ -5,6 +5,9 @@ import { formatTime } from "./time";
 const INSTRUMENT = "instrument";
 const VERB = "verb";
 const IDLE_VERB = "null_verb";
+const AUTOLAPARO_ID = "autolaparo";
+const NO_TOOL_DETECTED = "no_tool_detected";
+const NO_GESTURE_PREDICTED = "no_gesture_predicted";
 const UNKNOWN_PHASE_COLOR = "#9a9a9a";
 const OUTSIDE_COLOR = "#e0e0db";
 
@@ -42,7 +45,7 @@ export type LaneSpan = { start: number; end: number; idle: boolean };
 
 export type Lane = { instrument: string; spans: LaneSpan[] };
 
-type Action = { label: string; instrument: number; idle: boolean };
+type Action = { label: string; instrument: number; instrumentRaw: string; verbRaw: string | null; idle: boolean };
 
 export function readable(name: string): string {
   return name.replaceAll("_", " ");
@@ -102,9 +105,11 @@ export class Corpus {
     this.actions = actions.map((ids) => {
       const parts = components.map((component, index) => pick(names[component], pick(ids, index)));
       const instrument = pick(ids, instrumentAt);
-      const idle = parts[verbAt] === IDLE_VERB;
+      const instrumentRaw = pick(parts, instrumentAt);
+      const verbRaw = verbAt >= 0 ? (parts[verbAt] ?? null) : null;
+      const idle = verbRaw === IDLE_VERB;
       const label = idle ? `${pick(this.instruments, instrument)} idle` : parts.map(readable).join(" ");
-      return { label, instrument, idle };
+      return { label, instrument, instrumentRaw, verbRaw, idle };
     });
   }
 
@@ -149,6 +154,35 @@ export class Corpus {
   }
 
   actionsAt(video: Video, second: number): string[] {
+    if (this.id === AUTOLAPARO_ID) {
+      const tools: string[] = [];
+      const gestures: string[] = [];
+      for (const [start, end, actionId] of video.actions) {
+        if (second >= start && second < end) {
+          const action = pick(this.actions, actionId);
+          if (action.instrumentRaw !== NO_TOOL_DETECTED) {
+            const toolLabel = readable(action.instrumentRaw);
+            if (!tools.includes(toolLabel)) {
+              tools.push(toolLabel);
+            }
+          }
+          if (action.verbRaw !== null && action.verbRaw !== NO_GESTURE_PREDICTED) {
+            const gestureLabel = readable(action.verbRaw);
+            if (!gestures.includes(gestureLabel)) {
+              gestures.push(gestureLabel);
+            }
+          }
+        }
+      }
+      const readout: string[] = [];
+      if (tools.length > 0) {
+        readout.push(`tools: ${tools.join(", ")}`);
+      }
+      if (gestures.length > 0) {
+        readout.push(`gesture: ${gestures.join(", ")}`);
+      }
+      return readout;
+    }
     const labels: string[] = [];
     for (const [start, end, action] of video.actions) {
       if (second >= start && second < end) {

@@ -10,28 +10,68 @@ body,
   position: relative;
   display: flex;
   flex-direction: column;
-  height: 600px;
+  height: auto;
+  max-height: 600px;
   background: var(--paper);
+}
+
+.mcp-shell-explorer {
+  height: 600px;
 }
 
 .mcp-shell-fullscreen {
   height: 100vh;
   height: 100dvh;
+  max-height: none;
 }
 
 .mcp-workspace {
   position: relative;
-  flex: 1;
+  flex: 0 1 auto;
   display: flex;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
 
+.mcp-shell-explorer .mcp-workspace,
+.mcp-shell-fullscreen .mcp-workspace {
+  flex: 1;
+}
+
 .mcp-workspace .viewer {
   flex: 1;
   min-width: 0;
   min-height: 0;
+}
+
+.mcp-shell .blocks {
+  gap: 14px;
+  padding: 12px 14px;
+}
+
+.mcp-shell .clips {
+  gap: 8px;
+}
+
+.mcp-shell .clips .player-screen {
+  max-height: min(34vh, 210px);
+}
+
+@media (max-height: 600px) {
+  .mcp-shell .clips .player-screen {
+    max-height: 170px;
+  }
+
+  .mcp-shell .clip-row-open {
+    gap: 10px;
+    padding: 4px 8px;
+  }
+
+  .mcp-shell .clip-row-open img {
+    width: 64px;
+    height: 36px;
+  }
 }
 
 .mcp-workspace .explorer {
@@ -90,6 +130,36 @@ body,
     padding: 0;
     box-shadow: none;
     animation: none;
+  }
+}
+
+@media (max-width: 780px) and (max-height: 620px) {
+  .mcp-workspace:has(.explorer) .blocks {
+    padding: 8px 12px;
+  }
+
+  .mcp-workspace:has(.explorer) .player {
+    gap: 5px;
+  }
+
+  .mcp-workspace:has(.explorer) .player-screen {
+    max-height: 148px;
+  }
+
+  .mcp-workspace:has(.explorer) .timeline-names,
+  .mcp-workspace:has(.explorer) .timeline-tracks {
+    gap: 2px;
+  }
+
+  .mcp-workspace:has(.explorer) .timeline-name,
+  .mcp-workspace:has(.explorer) .track {
+    height: 9px;
+    line-height: 9px;
+  }
+
+  .mcp-workspace .explorer {
+    height: 142px;
+    min-height: 118px;
   }
 }
 

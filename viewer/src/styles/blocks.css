@@ -116,17 +116,28 @@
 
 .compare-cell figcaption {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   min-width: 0;
   color: var(--grey);
   font-size: 12.5px;
 }
 
-.compare-cell figcaption > span:not(.clip) {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.compare-cell figcaption .clip {
+  flex: none;
   white-space: nowrap;
+}
+
+.compare-cell figcaption > span:not(.clip) {
+  display: -webkit-box;
+  overflow: hidden;
+  width: 100%;
+  line-height: 1.35;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .chart {
