@@ -273,8 +273,9 @@ def viewer_guidance(supports_mcp_apps: bool, origin: str) -> str:
     return (
         "- This client does not render inline MCP App views. Every visual tool returns viewer_url, a live "
         "interactive player, timeline, chart/table view, and procedure explorer. Whenever a visual tool returns "
-        "viewer_url for the user's request, immediately open it in your built-in side-by-side browser/preview pane "
-        "before replying, and also include viewer_url as a markdown link:\n"
+        "viewer_url for the user's request, ALWAYS open it automatically in your built-in side-by-side "
+        "browser/preview pane by default without asking first (never just reply with a link when browser or "
+        "preview tools exist), and also include viewer_url as a markdown link:\n"
         "  * If you have browser_navigate (Grok Build), call browser_navigate with url=viewer_url and "
         "position='side'.\n"
         "  * If you have Claude Browser navigate or tabs_create, open viewer_url with it and call "

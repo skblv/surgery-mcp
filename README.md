@@ -61,7 +61,7 @@ On Linux, `bubblewrap` (`bwrap`) is used automatically when installed to isolate
 Give your agent (Codex, Claude Code, Grok Build, etc.):
 
 ```text
-Add http://localhost:8000/mcp as an HTTP MCP server named surgical-video.
+Add http://localhost:8000/mcp as an HTTP MCP server named surgical-video. If you don't render MCP Apps inline, save a preference to always open its viewer links in your built-in browser/preview pane by default.
 ```
 
 ## Available MCP tools
