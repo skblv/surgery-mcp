@@ -1,0 +1,78 @@
+html,
+body,
+#root {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+.mcp-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 600px;
+  background: var(--paper);
+}
+
+.mcp-shell-fullscreen {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.mcp-workspace {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mcp-workspace .viewer {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.mcp-workspace .explorer {
+  position: static;
+  width: 248px;
+  box-shadow: none;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-right: 0;
+}
+
+.mcp-explorer-toggle.is-on {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.mcp-shell .pane-switch {
+  display: none;
+}
+
+@media (max-width: 660px) {
+  .mcp-workspace .explorer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    width: min(280px, 86vw);
+    box-shadow: -8px 0 32px rgba(17, 17, 17, 0.16);
+  }
+}
+
+.mcp-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  color: var(--grey);
+  font-size: 13px;
+}
+
+.mcp-status-error {
+  color: var(--danger);
+}
