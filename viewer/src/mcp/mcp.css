@@ -90,6 +90,28 @@ body,
   color: var(--ink);
 }
 
+.mcp-license-link {
+  flex: none;
+  margin: 0 6px;
+  color: var(--grey);
+  font-size: 12px;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.mcp-license-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .mcp-license-code {
+    display: none;
+  }
+}
+
 .mcp-shell .pane-switch {
   display: none;
 }

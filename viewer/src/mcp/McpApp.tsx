@@ -111,6 +111,7 @@ export function McpApp() {
   const [availableDatasets, setAvailableDatasets] = useState<string[]>([]);
   const notice = useApp((state) => state.notice);
   const activeDatasetId = useApp((state) => state.datasetId);
+  const activeCorpus = useApp(selectCorpus);
   const appRef = useRef<App | null>(null);
   const originRef = useRef<string>("");
   const lastPayloadRef = useRef<ViewerPayload | null>(null);
@@ -455,8 +456,32 @@ export function McpApp() {
     title: datasetTitle(id),
   }));
 
+  const licenseLabel = activeCorpus?.license ?? null;
+  const licenseUrl = activeCorpus?.licensingNoticeUrl ?? null;
+
   const headerActions = (
     <>
+      {licenseUrl !== null && (
+        <a
+          className="mcp-license-link"
+          href={licenseUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={licenseLabel ? `Data license (${licenseLabel})` : "Data license and attributions"}
+          onClick={(event) => {
+            const app = appRef.current;
+            if (!standalone && app !== null) {
+              event.preventDefault();
+              void app.openLink({ url: licenseUrl }).catch(() => {
+                window.open(licenseUrl, "_blank", "noopener,noreferrer");
+              });
+            }
+          }}
+        >
+          {licenseLabel !== null && <span className="mcp-license-code">{licenseLabel} · </span>}
+          <span>Data license</span>
+        </a>
+      )}
       {!standalone && canFullscreen && (
         <button
           type="button"

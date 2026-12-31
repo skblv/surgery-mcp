@@ -2,7 +2,7 @@
 
 An [MCP](https://modelcontextprotocol.io/) server and interactive video viewer for analyzing surgical videos from annotations or vision-model predictions. Works with Codex, Claude Code, Grok Build, and other MCP clients, rendering inline in hosts that support MCP Apps and via `/viewer` otherwise.
 
-Live demo (CholecT50, PitVis, AutoLaparo): [surgery.skobelev.me](https://surgery.skobelev.me/).
+Live demo (CholecT50, PitVis): [surgery.skobelev.me](https://surgery.skobelev.me/).
 
 ## Run on your own data
 

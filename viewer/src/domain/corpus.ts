@@ -77,6 +77,8 @@ export class Corpus {
   readonly id: string;
   readonly title: string;
   readonly phaseWord: string;
+  readonly license: string | null;
+  readonly licensingNoticeUrl: string | null;
   readonly videos: Video[];
   readonly phaseNames: string[];
   readonly phaseColors: string[];
@@ -95,6 +97,8 @@ export class Corpus {
     this.id = dataset.id;
     this.title = dataset.title;
     this.phaseWord = dataset.phase_word;
+    this.license = dataset.license ?? null;
+    this.licensingNoticeUrl = dataset.licensing_notice_url ?? null;
     this.videos = dataset.videos;
     this.videoById = new Map(dataset.videos.map((video) => [video.id, video]));
     this.phaseNames = phases.map(readable);

@@ -35,7 +35,7 @@ def dataset_data(corpus: Corpus, video_ids: Iterable[str] | None = None) -> dict
         tracks = player_tracks(corpus, video_id)
         video_fields = ("duration", "phases", "phase_spans", "actions")
         videos.append({"id": video_id, **{name: tracks[name] for name in video_fields}})
-    return {
+    payload: dict[str, object] = {
         "id": dataset.name,
         "title": dataset.title,
         "phase_word": dataset.phase_word,
@@ -48,6 +48,13 @@ def dataset_data(corpus: Corpus, video_ids: Iterable[str] | None = None) -> dict
         },
         "videos": videos,
     }
+    if dataset.license:
+        payload["license"] = dataset.license
+    if dataset.citation:
+        payload["citation"] = dataset.citation
+    if dataset.source_url:
+        payload["source_url"] = dataset.source_url
+    return payload
 
 
 def create_app(

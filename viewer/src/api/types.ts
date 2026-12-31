@@ -140,6 +140,12 @@ export type Dataset = {
   title: string;
   phase_word: string;
   outside_phase: number | null;
+  license?: string;
+  license_url?: string;
+  licensing_notice_url?: string;
+  attribution?: string;
+  source_url?: string;
+  video_source_url?: string;
   vocabulary: Vocabulary;
   videos: Video[];
 };
