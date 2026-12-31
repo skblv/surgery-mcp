@@ -1,30 +1,34 @@
 # Surgical Video MCP
 
-A Streamable HTTP [Model Context Protocol](https://modelcontextprotocol.io/) server and interactive video viewer for chatting about surgical videos grounded in 1 Hz frame-level annotations or predictions from specialized vision models.
+An [MCP](https://modelcontextprotocol.io/) server and interactive video viewer for analyzing surgical videos from annotations or vision-model predictions. Works with Codex, Claude Code, Grok Build, and other MCP clients, rendering inline in hosts that support MCP Apps and via `/viewer` otherwise.
 
-Works with MCP-compatible agents such as Codex, Claude Code, and Grok Build. Supports inline MCP App rendering (`ui://surgery-mcp/viewer`) as well as a standalone web viewer at `/viewer` for agents that do not render MCP Apps inline.
+Live demo (CholecT50, PitVis, AutoLaparo): [surgery.skobelev.me](https://surgery.skobelev.me/).
 
-## Run on your own surgical data
+## Run on your own data
 
-### 1. Get 1 Hz labels
+### 1. Format your labels
 
-Produce one CSV per procedure (`<VIDEO_ID>.csv`) sampled at 1 frame per second—either by annotating videos directly, or by labeling a subsample, training a specialized surgical vision model (e.g., instrument/phase/triplet detector), and running inference over your recordings.
+Create one CSV per procedure (`<VIDEO_ID>.csv`) from human annotations or model predictions at any sampling rate or as time intervals.
 
-Each CSV requires `second` (0-indexed integer) and `phase`, plus any subset of `instrument`, `verb`, and `target`. Repeat a `second` across multiple rows when several actions are active at once, and leave action columns blank when no instrument is in view:
+- **Time columns** (pick one):
+  - `time` (or `timestamp` / `second`): seconds (int or float) or `mm:ss` / `hh:mm:ss`
+  - `start` and `end`: segment intervals in seconds or `mm:ss` / `hh:mm:ss`
+  - `frame`: 0-based frame index (pass `--fps` in step 2)
+- **Label columns**: optional `phase`, plus any subset of `instrument`, `verb`, and `target`.
+
+Repeat a timestamp across rows when multiple actions occur at once, and leave action columns blank when none are in view:
 
 ```csv
-second,phase,instrument,verb,target
-0,preparation,grasper,grasp,gallbladder
-1,preparation,grasper,grasp,gallbladder
-1,preparation,hook,dissect,cystic_duct
-2,calot_triangle_dissection,,,
+time,phase,instrument,verb,target
+0.0,preparation,grasper,grasp,gallbladder
+0.5,preparation,grasper,grasp,gallbladder
+0.5,preparation,hook,dissect,cystic_duct
+2.0,calot_triangle_dissection,,,
 ```
 
-For tool-only or tool+gesture datasets, omit `verb` and/or `target`.
+Interval CSVs use the same label columns (`start,end,phase,instrument,verb,target`). `prepare_dataset.py` aggregates labels onto 1-second tracks internally.
 
 ### 2. Prepare the corpus and media
-
-Pack your CSVs and MP4 videos into a data directory (install `ffmpeg` first to generate timeline thumbnails):
 
 ```bash
 uv sync
@@ -36,21 +40,21 @@ uv run python scripts/prepare_dataset.py \
   --data-dir ./data
 ```
 
-Each `<VIDEO_ID>.csv` matches `<VIDEO_ID>.mp4` in `--videos-dir`. Add `--phase-word step` or `--outside-phase out_of_patient` if your workflow uses steps or out-of-patient segments.
+Each `<VIDEO_ID>.csv` pairs with `<VIDEO_ID>.mp4` in `--videos-dir`. Omit `--videos-dir` for labels-only analysis; install `ffmpeg` if you want timeline hover thumbnails. Optional flags: `--fps <N>` (for `frame`-indexed CSVs), `--phase-word step`, `--outside-phase <label>`.
 
 ### 3. Build the viewer and start the server
 
 ```bash
-cd viewer && npm ci && npm run build && cd ..
+npm --prefix viewer ci && npm --prefix viewer run build
 uv run surgery-mcp --data-dir ./data --host 127.0.0.1 --port 8000
 ```
 
-This serves:
-- `/mcp` (and `/mcp/<dataset>`) — Streamable HTTP MCP endpoint
-- `/viewer` — standalone interactive video player and procedure explorer
+Endpoints served:
+- `/mcp` (or `/mcp/<dataset>` pinned to one dataset) — Streamable HTTP MCP endpoint
+- `/viewer` — standalone video player and procedure explorer
 - `/public/datasets/<dataset>` and `/public/media/...` — corpus tracks and video assets
 
-On Linux, install `bubblewrap` (`bwrap`) to isolate the `python` analysis tool automatically (`--sandbox-wrapper /usr/bin/bwrap`). When hosting behind a reverse proxy, pass `--origin https://your-domain.example`.
+On Linux, `bubblewrap` (`bwrap`) is used automatically when installed to isolate the `python` tool. Behind a reverse proxy, pass `--origin https://your-domain.example`.
 
 ### 4. Connect your agent
 
@@ -69,5 +73,5 @@ Add http://localhost:8000/mcp as an HTTP MCP server named surgical-video.
 - `typicality` — evaluate whether a clip, phase, or procedure is typical under explicit definitions
 - `aggregate` — group and measure seconds, action counts, procedure counts, or time shares
 - `video_summary` / `timeline` — procedure overview and chronological action breakdown
-- `python` — sandboxed pandas/numpy/scipy analysis with chart, table, and clip-viewer helpers
+- `python` — Python analysis (pandas, numpy, scipy) with chart, table, and clip-viewer helpers
 - `show_video` / `show_clips` / `show_comparison` — open players, clip lists, or side-by-side comparisons

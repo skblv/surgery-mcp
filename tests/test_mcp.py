@@ -117,3 +117,78 @@ def test_prepare_and_query_custom_dataset(tmp_path: Path) -> None:
         ds_resp = client.get("/public/datasets/demo_cases")
         assert ds_resp.status_code == 200
         assert len(ds_resp.json()["videos"]) == 4
+
+
+def test_prepare_high_fps_intervals_and_frame_labels(tmp_path: Path) -> None:
+    script = Path(__file__).resolve().parents[1] / "scripts" / "prepare_dataset.py"
+
+    # 1. 25 fps float timestamps: repeated frames in the same second must not multiply instance counts.
+    hi_fps_dir = tmp_path / "hi_fps"
+    hi_fps_dir.mkdir()
+    hi_rows = ["time,phase,instrument,verb"]
+    for frame in range(75):
+        t = frame / 25.0
+        hi_rows.append(f"{t:.3f},dissection,grasper,retract")
+        if frame % 25 == 0:
+            hi_rows.append(f"{t:.3f},dissection,grasper,retract")
+    (hi_fps_dir / "P01.csv").write_text("\n".join(hi_rows) + "\n", encoding="utf-8")
+
+    data_hi = tmp_path / "data_hi"
+    subprocess.run(
+        [sys.executable, str(script), "--name", "hifps", "--labels-dir", str(hi_fps_dir), "--data-dir", str(data_hi)],
+        check=True,
+    )
+    app_hi = create_app(data_dir=data_hi, mcp_origin="http://localhost:8000")
+    with TestClient(app_hi) as client:
+        ds = client.get("/public/datasets/hifps").json()
+        assert ds["videos"][0]["duration"] == 3
+        py = rpc(
+            client, "tools/call", {"name": "python", "arguments": {"code": "int(second_action_df['instances'].max())"}}
+        )
+        assert json.loads(py["result"]["content"][0]["text"])["value"] == "2"
+
+    # 2. Interval CSV with mm:ss timestamps and omitted phase column.
+    interval_dir = tmp_path / "intervals"
+    interval_dir.mkdir()
+    (interval_dir / "P02.csv").write_text(
+        "start,end,instrument\n0:00,0:05,grasper\n0:03,0:08,bipolar\n",
+        encoding="utf-8",
+    )
+    data_int = tmp_path / "data_int"
+    subprocess.run(
+        [sys.executable, str(script), "--name", "segs", "--labels-dir", str(interval_dir), "--data-dir", str(data_int)],
+        check=True,
+    )
+    app_int = create_app(data_dir=data_int, mcp_origin="http://localhost:8000")
+    with TestClient(app_int) as client:
+        ds = client.get("/public/datasets/segs").json()
+        assert ds["vocabulary"]["phases"] == ["procedure"]
+        assert ds["videos"][0]["duration"] == 8
+
+    # 3. Frame-indexed CSV with --fps.
+    frame_dir = tmp_path / "frames"
+    frame_dir.mkdir()
+    (frame_dir / "P03.csv").write_text(
+        "frame,phase,instrument\n0,prep,grasper\n25,prep,grasper\n50,close,bipolar\n",
+        encoding="utf-8",
+    )
+    data_fr = tmp_path / "data_fr"
+    subprocess.run(
+        [
+            sys.executable,
+            str(script),
+            "--name",
+            "fr",
+            "--labels-dir",
+            str(frame_dir),
+            "--data-dir",
+            str(data_fr),
+            "--fps",
+            "25",
+        ],
+        check=True,
+    )
+    app_fr = create_app(data_dir=data_fr, mcp_origin="http://localhost:8000")
+    with TestClient(app_fr) as client:
+        ds = client.get("/public/datasets/fr").json()
+        assert ds["videos"][0]["duration"] == 3

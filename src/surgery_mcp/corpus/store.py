@@ -19,7 +19,7 @@ import pandas as pd
 from surgery_mcp.corpus.datasets import Dataset, UnknownDatasetError, discover_datasets
 
 # Two runs of the same action separated by at most this many seconds are
-# treated as one continuous action; at 1 fps shorter gaps are mostly occlusion.
+# treated as one continuous action; shorter gaps are mostly brief occlusion.
 ACTION_GAP_SECONDS = 2
 
 # Everything a dataset may annotate about an action, in the order the components are named.
