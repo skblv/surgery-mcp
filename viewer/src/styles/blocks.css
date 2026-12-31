@@ -89,6 +89,57 @@
   opacity: 1;
 }
 
+.clip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.clip-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.clip-open span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clip-link {
+  display: inline-flex;
+}
+
+.clip-link .clip-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px 1px 6px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.93em;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition: background 0.12s;
+}
+
+.clip-link .clip-open:hover {
+  background: #d3e9e5;
+}
+
+.clip-link .clip-open svg {
+  flex: none;
+}
+
+.clip-link .clip-open span {
+  overflow: visible;
+}
+
 .compare {
   display: flex;
   flex-direction: column;
