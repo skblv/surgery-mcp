@@ -141,6 +141,32 @@ async function inflateRaw(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return await new Response(stream).text();
 }
 
+function isLocalhostOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin);
+    return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
+
+function resolveStandaloneOrigin(candidate: unknown, fallback: string): string {
+  const cleanFallback = fallback.replace(/\/+$/, "");
+  if (typeof candidate !== "string") {
+    return cleanFallback;
+  }
+  try {
+    const parsed = new URL(candidate.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return cleanFallback;
+    }
+    const cleanCandidate = parsed.origin.replace(/\/+$/, "");
+    return isLocalhostOrigin(cleanFallback) || cleanCandidate === cleanFallback ? cleanCandidate : cleanFallback;
+  } catch {
+    return cleanFallback;
+  }
+}
+
 export async function parseStandalonePayload(origin: string, hash: string, search: string): Promise<ViewerPayload> {
   const cleanOrigin = origin.replace(/\/+$/, "");
   const trimmedHash = hash.startsWith("#") ? hash.slice(1) : hash;
@@ -153,13 +179,14 @@ export async function parseStandalonePayload(origin: string, hash: string, searc
     return {
       dataset: parsed.dataset,
       datasets: parseDatasetList(parsed.datasets, parsed.dataset),
-      origin: cleanOrigin,
+      origin: resolveStandaloneOrigin(parsed.origin, cleanOrigin),
       explorer: parsed.explorer === true,
       views: parsed.views as NewView[],
     };
   }
 
   const params = new URLSearchParams(search);
+  const resolvedOrigin = resolveStandaloneOrigin(params.get("origin"), cleanOrigin);
   const dataset = params.get("dataset") || "cholect50";
   const videoId = params.get("video");
   const startRaw = params.get("start");
@@ -183,7 +210,7 @@ export async function parseStandalonePayload(origin: string, hash: string, searc
   return {
     dataset,
     datasets: DEFAULT_DATASETS.includes(dataset) ? DEFAULT_DATASETS : [dataset, ...DEFAULT_DATASETS],
-    origin: cleanOrigin,
+    origin: resolvedOrigin,
     explorer: params.get("explorer") !== "0",
     views,
   };

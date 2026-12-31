@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
@@ -208,6 +209,7 @@ def build_viewer_url(
 ) -> str:
     """Build a stateless standalone viewer URL for hosts that do not render inline MCP Apps."""
     payload = {
+        "origin": origin,
         "dataset": dataset,
         "datasets": datasets,
         "explorer": explorer,
@@ -219,7 +221,7 @@ def build_viewer_url(
     if len(compressed) <= MAX_VIEWER_HASH_BYTES:
         encoded = base64.urlsafe_b64encode(compressed).decode("ascii").rstrip("=")
         return f"{origin}{VIEWER_WEB_PATH}#z={encoded}"
-    fallback = f"{origin}{VIEWER_WEB_PATH}?dataset={dataset}"
+    fallback = f"{origin}{VIEWER_WEB_PATH}?dataset={dataset}&origin={quote(origin, safe='')}"
     return f"{fallback}&explorer=1" if explorer else fallback
 
 
@@ -260,25 +262,39 @@ def client_supports_mcp_apps(params: Mapping[str, Any]) -> bool:
     return isinstance(extensions, Mapping) and MCP_APP_EXTENSION in extensions
 
 
-def viewer_guidance(supports_mcp_apps: bool) -> str:
+def viewer_guidance(supports_mcp_apps: bool, origin: str) -> str:
     """Return host-appropriate instructions for displaying visual tool results."""
     if supports_mcp_apps:
         return (
             "- Visual tools open an interactive player, timeline, clip list, comparison, chart, or table inline when "
             "show=true (pass show=false for intermediate lookups) and also return a clickable viewer_url."
         )
+    viewer_page = f"{origin}{VIEWER_WEB_PATH}"
     return (
         "- This client does not render inline MCP App views. Every visual tool returns viewer_url, a live "
         "interactive player, timeline, chart/table view, and procedure explorer. Whenever a visual tool returns "
-        "viewer_url for the user's request, immediately open viewer_url in your built-in internal browser or "
-        "preview pane when a browser tool is available — in Claude Code Desktop use Claude Browser (navigate or "
-        "tabs_create with url=viewer_url) and mcp__ccd_view__show_pane with pane='preview' to bring the "
-        "side-by-side pane forward; in Grok Build call browser_navigate with url=viewer_url and position='side' "
-        "— and also include viewer_url as a markdown link in your reply. Pass show=false for intermediate lookups."
+        "viewer_url for the user's request, immediately open it in your built-in side-by-side browser/preview pane "
+        "before replying, and also include viewer_url as a markdown link:\n"
+        "  * If you have browser_navigate (Grok Build), call browser_navigate with url=viewer_url and "
+        "position='side'.\n"
+        "  * If you have Claude Browser navigate or tabs_create, open viewer_url with it and call "
+        "mcp__ccd_view__show_pane(pane='preview').\n"
+        "  * If you only have Claude Code's localhost preview tools (mcp__Claude_Browser__preview_start and "
+        "mcp__Claude_Browser__preview_eval, without navigate): once per workspace, save the single-file viewer "
+        f"HTML (`mkdir -p .claude/surgical-viewer && curl -fsSL {viewer_page} -o "
+        ".claude/surgical-viewer/index.html`), ensure `.claude/launch.json` has a `surgical-viewer` entry "
+        "with runtimeExecutable='python3', runtimeArgs=['-m', 'http.server', '43123', '--bind', '127.0.0.1', "
+        "'--directory', '.claude/surgical-viewer'], port=43123 (no 'url' field; preserve other entries), and "
+        "call mcp__Claude_Browser__preview_start(name='surgical-viewer'). Then navigate the preview pane to the "
+        "`#z=...` fragment from viewer_url using mcp__Claude_Browser__preview_eval("
+        "expression=\"location.hash = '<#z=... from viewer_url>'\") and bring the pane forward with "
+        "mcp__ccd_view__show_pane(pane='preview'). On subsequent visual tool calls in the same workspace, reuse "
+        "the running preview and just call preview_eval with the new `#z=...` fragment.\n"
+        "- Pass show=false for intermediate lookups."
     )
 
 
-def build_instructions(contexts: Mapping[str, ToolContext], supports_mcp_apps: bool = False) -> str:
+def build_instructions(contexts: Mapping[str, ToolContext], origin: str, supports_mcp_apps: bool = False) -> str:
     """Write concise server instructions covering every loaded dataset."""
     dataset_lines = []
     for dataset_name, context in contexts.items():
@@ -303,7 +319,7 @@ def build_instructions(contexts: Mapping[str, ToolContext], supports_mcp_apps: b
         "Write times for the user as m:ss.",
         "# Method\n"
         "- Every number must come from a tool result. Do not estimate or recall.\n"
-        f"{viewer_guidance(supports_mcp_apps)}\n"
+        f"{viewer_guidance(supports_mcp_apps, origin)}\n"
         "- Call browse_videos when the user wants to browse all procedures in a dataset, open the procedure "
         "explorer, or pick a video or clip range interactively.\n"
         "- For typicality results, lead with yes, no, or partly and the concrete reason with counts of other "
@@ -583,7 +599,7 @@ class McpServer:
             raise ValueError(f"procedure ids span multiple datasets ({mixed}); pass dataset explicitly")
         return self.default_dataset, cleaned
 
-    def handle_initialize(self, params: dict[str, Any], pinned_dataset: str | None) -> dict[str, Any]:
+    def handle_initialize(self, params: dict[str, Any], origin: str, pinned_dataset: str | None) -> dict[str, Any]:
         """Handle MCP ``initialize``."""
         requested = params.get("protocolVersion")
         version = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else DEFAULT_PROTOCOL_VERSION
@@ -600,7 +616,7 @@ class McpServer:
                 "title": SERVER_TITLE,
                 "version": SERVER_VERSION,
             },
-            "instructions": build_instructions(scoped, supports_mcp_apps=client_supports_mcp_apps(params)),
+            "instructions": build_instructions(scoped, origin, supports_mcp_apps=client_supports_mcp_apps(params)),
         }
 
     def handle_tools_list(self, pinned_dataset: str | None) -> dict[str, Any]:
@@ -814,7 +830,7 @@ class McpServer:
             return None
 
         if method == "initialize":
-            return jsonrpc_result(request_id, self.handle_initialize(params, pinned_dataset))
+            return jsonrpc_result(request_id, self.handle_initialize(params, origin, pinned_dataset))
         if method == "ping":
             return jsonrpc_result(request_id, {})
         if method == "tools/list":

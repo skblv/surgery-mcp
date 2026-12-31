@@ -308,6 +308,15 @@ export function McpApp() {
         });
       });
       const loadFromLocation = () => {
+        const isLocalBridgeRoot =
+          (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") &&
+          window.location.pathname === "/" &&
+          window.location.hash === "" &&
+          window.location.search === "";
+        if (isLocalBridgeRoot) {
+          setStatus({ kind: "loading" });
+          return;
+        }
         void parseStandalonePayload(window.location.origin, window.location.hash, window.location.search)
           .then((payload) => loadPayload(payload))
           .catch((error: unknown) => {
