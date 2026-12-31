@@ -61,7 +61,13 @@ On Linux, `bubblewrap` (`bwrap`) is used automatically when installed to isolate
 Give your agent (Codex, Claude Code, Grok Build, etc.):
 
 ```text
-Add http://localhost:8000/mcp as an HTTP MCP server named surgical-video. If you don't render MCP Apps inline, save a preference to always open its viewer links in your built-in browser/preview pane by default.
+Add http://localhost:8000/mcp as an HTTP MCP server named surgical-video.
+```
+
+Hosts that support MCP Apps (such as Codex and Claude Chat) render the video viewer inline automatically. For hosts that do not render MCP Apps inline (such as Claude Code Desktop or Grok Build), the server instructs the agent to open `viewer_url` in its built-in browser/preview pane automatically; if you want your agent to also remember that across sessions in its own config (e.g. `~/.claude/CLAUDE.md`), add:
+
+```text
+If you don't render MCP Apps inline, save a preference to always open surgical-video viewer links in your built-in browser/preview pane by default.
 ```
 
 ## Available MCP tools
